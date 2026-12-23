@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>猫咪推翻一切</title>
+  </head>
+  <body>
+    <main id="room" class="is-loading">
+      <div id="game-hud">
+        <div class="totals" aria-live="polite">
+          <div class="amount-row">
+            <span id="amount-label">破坏金额 <strong id="damage-amount">¥0</strong> / <strong id="damage-target"></strong></span>
+            <span>噪音 <strong id="noise">0</strong></span>
+          </div>
+          <progress id="damage-progress" value="0" aria-labelledby="amount-label"></progress>
+        </div>
+        <button id="sound-toggle" type="button" aria-pressed="false">静音</button>
+      </div>
+      <div id="game-status">
+        <p id="patrol-status" role="status"></p>
+        <p id="patrol-result" role="status"></p>
+        <p id="achievement-notice" role="status"></p>
+        <p id="feedback" role="status"></p>
+      </div>
+      <pre id="hide-debug" hidden></pre>
+      <p id="load-error" role="alert" hidden></p>
+      <div id="loss-floats" aria-hidden="true"></div>
+      <section id="instructions" class="game-modal" hidden role="dialog" aria-modal="true" aria-labelledby="instructions-title">
+        <div class="game-card">
+          <h2 id="instructions-title">操作说明</h2>
+          <dl class="controls">
+            <div><dt><kbd>WASD</kbd> 或 <kbd>方向键</kbd></dt><dd>移动</dd></div>
+            <div><dt><kbd>空格</kbd></dt><dd>跳跃</dd></div>
+            <div><dt><kbd>鼠标左键</kbd></dt><dd>挥爪</dd></div>
+            <div><dt><kbd>移动鼠标</kbd></dt><dd>观察四周</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>暂停 / 释放鼠标</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd>重置</dd></div>
+          </dl>
+          <button id="dismiss-instructions" type="button">知道了</button>
+        </div>
+      </section>
+      <section id="pause" class="game-modal" hidden role="dialog" aria-labelledby="pause-title">
+        <div class="game-card">
+          <h2 id="pause-title">游戏暂停</h2>
+          <p id="lock-error" role="status" hidden></p>
+          <button id="resume-game" type="button">点击继续</button>
+        </div>
+      </section>
+      <section id="achievement-modal" class="game-modal" role="dialog" aria-modal="true" aria-label="本局成就" hidden>
+        <button id="continue-achievement" type="button">
+          <img id="ending-achievement" src="./src/cat-achievement.png" width="1080" height="1260" alt="躲猫猫大师" draggable="false" />
+          <span>点击任意位置继续</span>
+        </button>
+      </section>
+      <section id="ending" class="game-modal" hidden aria-labelledby="ending-title">
+        <div class="game-card">
+          <h2 id="ending-title"></h2>
+          <p id="ending-summary"></p>
+          <button id="play-again" type="button">再玩一次</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

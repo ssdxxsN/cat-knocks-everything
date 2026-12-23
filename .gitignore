@@ -1,0 +1,30 @@
+/node_modules/
+/dist/
+
+# Local model production files and superseded game models
+/glb/
+*.blend
+*.blend[0-9]*
+/public/models/*
+!/public/models/Orange-Cat-Swipe-Wide.glb
+
+# Recordings, caches, and local settings
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+/recordings/
+/test-results/
+/playwright-report/
+/.browser-tools/
+/.*-profile/
+/.layout-profile/
+__pycache__/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
