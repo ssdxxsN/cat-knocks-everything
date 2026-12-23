@@ -668,11 +668,41 @@ const trotStride = 0.8167;
 const trotBlendTime = 0.12;
 const trotWorldScale = new THREE.Vector3();
 
-const ownerAsset = new GLTFLoader().loadAsync(ownerModelUrl);
-// Attach the rejection handler immediately while the cat loads.
-void ownerAsset.catch(() => {});
+let initializationRunning = false;
+async function loadRequiredModel(url: string, label: string) {
+  let data: ArrayBuffer;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText);
+    data = await response.arrayBuffer();
+  } catch (error) {
+    throw new Error(label + '下载失败 [' + url + ']：' + String(error));
+  }
+  try {
+    return await new GLTFLoader().parseAsync(data, new URL('.', new URL(url, location.href)).href);
+  } catch (error) {
+    throw new Error(label + '解析失败：' + String(error));
+  }
+}
 
-new GLTFLoader().load(catModelUrl, async (gltf) => {
+async function initializeGame() {
+  if (initializationRunning || gameReady) return;
+  initializationRunning = true;
+  loadError.hidden = true;
+  retryLoading.hidden = true;
+  menuLoading.textContent = '资源准备中…';
+  let stage = '必需模型';
+  try {
+  const results = await Promise.allSettled([
+    loadRequiredModel(catModelUrl, '橘猫 GLB'),
+    loadRequiredModel(ownerModelUrl, '主人 GLB'),
+  ]);
+  const failures = results.filter(result => result.status === 'rejected');
+  if (failures.length) throw new Error(failures.map(result => String(result.reason)).join('\n'));
+  const [catResult, ownerResult] = results;
+  if (catResult.status !== 'fulfilled' || ownerResult.status !== 'fulfilled') return;
+  stage = '场景初始化';
+  const gltf = catResult.value;
   const model = gltf.scene;
   // The source is 0.695 high with its feet at y=0. Scale only the display,
   // leaving the gameplay collision body (0.85 high) unchanged.
@@ -698,8 +728,7 @@ new GLTFLoader().load(catModelUrl, async (gltf) => {
     actions.set(name, action);
   }
   catAnimation = { mixer, actions, model };
-  try {
-    const ownerGltf = await ownerAsset;
+    const ownerGltf = ownerResult.value;
     const figure = ownerGltf.scene;
     figure.rotation.y = Math.PI;
     const bounds = new THREE.Box3().setFromObject(figure, true);
@@ -711,23 +740,33 @@ new GLTFLoader().load(catModelUrl, async (gltf) => {
       if (object instanceof THREE.Mesh) object.castShadow = object.receiveShadow = true;
     });
     owner.add(figure);
-  } catch (error) {
-    console.error('主人模型加载失败', error);
-    loadError.textContent = '主人模型加载失败，请刷新页面重试。';
-    loadError.hidden = false;
-    return;
-  }
   gameReady = true;
   room.classList.remove('is-loading');
   keys.clear();
   if (document.pointerLockElement) document.exitPointerLock();
   startGame.disabled = false;
   menuLoading.hidden = true;
-}, undefined, (error) => {
-  console.error('橘猫模型加载失败', error);
-  loadError.textContent = '橘猫加载失败，请刷新页面重试。';
-  loadError.hidden = false;
-});
+  } catch (error) {
+    console.error(stage, error);
+    catAnimation?.mixer.stopAllAction();
+    catAnimation = undefined;
+    cat.clear();
+    owner.clear();
+    loadError.textContent = stage + '：' + String(error);
+    loadError.hidden = false;
+    menuLoading.textContent = '资源准备失败';
+    retryLoading.hidden = false;
+  } finally {
+    initializationRunning = false;
+  }
+}
+const retryLoading = document.createElement('button');
+retryLoading.textContent = '重试加载';
+retryLoading.hidden = true;
+retryLoading.style.cssText = 'position:absolute;z-index:15;left:50%;bottom:12%;transform:translateX(-50%)';
+room.append(retryLoading);
+retryLoading.addEventListener('click', () => { void initializeGame(); });
+queueMicrotask(() => { void initializeGame(); });
 
 function setJumpPhase(phase: JumpPhase) {
   jumpPhase = phase;
