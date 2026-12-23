@@ -6,7 +6,7 @@ import { dressComputerDesk } from './computer-desk-decor';
 import { createBear } from './plush-bears';
 import { addTeaSet } from './tea-set';
 import { addTableDecor, addVaseFlowers } from './table-decor';
-import { createPatrolOwner } from './patrol-owner';
+import ownerModelUrl from './Owner-Light.glb?url';
 import { breakablePrice, testDamageGoal, type BreakablePriceId } from './item-pricing';
 import catModelUrl from '../public/models/Orange-Cat-Swipe-Wide.glb?url';
 import cupSoundUrl from '../public/audio/cup.wav?url';
@@ -15,6 +15,68 @@ import vaseSoundUrl from '../public/audio/vase.wav?url';
 import './style.css';
 
 const room = document.querySelector<HTMLElement>('#room')!;
+const mainMenu = document.querySelector<HTMLElement>('#main-menu')!;
+const startGame = document.querySelector<HTMLButtonElement>('#start-game')!;
+const menuLoading = document.querySelector<HTMLElement>('#menu-loading')!;
+startGame.addEventListener('click', () => {
+  if (!gameReady || mainMenu.hidden) return;
+  mainMenu.hidden = true;
+  instructions.hidden = false;
+  keys.clear();
+  dismissInstructions.focus();
+});
+for (const name of ['help', 'about']) {
+  document.querySelector('#menu-' + name)!.addEventListener('click', () => {
+    mainMenu.dispatchEvent(new CustomEvent('menu-' + name));
+  });
+}
+const helpDialog = document.querySelector<HTMLElement>('#menu-help-dialog')!;
+const helpButton = document.querySelector<HTMLButtonElement>('#menu-help')!;
+let helpGesture: { id: number; x: number; y: number; dragged: boolean } | null = null;
+const menuDialogTitle = document.querySelector<HTMLElement>('#help-title')!;
+const helpTitleMarkup = menuDialogTitle.innerHTML;
+let menuDialogTrigger = helpButton;
+for (const name of ['help', 'about']) {
+  mainMenu.addEventListener('menu-' + name, () => {
+    const about = name === 'about';
+    helpGesture = null;
+    menuDialogTrigger = document.querySelector<HTMLButtonElement>('#menu-' + name)!;
+    helpDialog.classList.toggle('is-about', about);
+    menuDialogTitle.innerHTML = about ? 'meow推翻地球' : helpTitleMarkup;
+    helpDialog.querySelector<HTMLElement>('.help-content')!.hidden = about;
+    helpDialog.querySelector<HTMLElement>('#about-content')!.hidden = !about;
+    helpDialog.hidden = false;
+    for (const content of helpDialog.querySelectorAll('.help-content, #about-content')) content.scrollTop = 0;
+    helpDialog.focus();
+  });
+}
+helpDialog.addEventListener('pointerdown', event => {
+  if (event.isPrimary && event.button === 0) {
+    helpGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false };
+  }
+});
+helpDialog.addEventListener('pointermove', event => {
+  if (helpGesture?.id === event.pointerId &&
+    Math.hypot(event.clientX - helpGesture.x, event.clientY - helpGesture.y) > 7) {
+    helpGesture.dragged = true;
+  }
+});
+helpDialog.addEventListener('pointercancel', () => { helpGesture = null; });
+for (const content of helpDialog.querySelectorAll('.help-content, #about-content')) {
+  content.addEventListener('scroll', () => {
+    if (helpGesture) helpGesture.dragged = true;
+  });
+}
+helpDialog.addEventListener('click', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  const close = event instanceof PointerEvent && event.pointerId === helpGesture?.id && !helpGesture.dragged;
+  helpGesture = null;
+  if (close) {
+    helpDialog.hidden = true;
+    menuDialogTrigger.focus();
+  }
+});
 const loadError = document.querySelector<HTMLElement>('#load-error')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
 const instructions = document.querySelector<HTMLElement>('#instructions')!;
@@ -504,16 +566,20 @@ function localFloorAt(x: number, z: number) {
 
 function insideAppleBed(x: number, z: number, footY: number) {
   if (footY !== appleFloor || verticalSpeed !== 0) return false;
-  // Measure the torso and head footprint in the current facing direction.
-  // The tail can extend beyond this region.
+  // The torso must be fully inside. Test the narrower head separately so
+  // turning beside the curved shell does not create fictitious body corners.
   const yaw = cat.rotation.y;
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
-  return [-0.17, 0.17].every(side => [-0.31, 0.58].every(along => {
+  const torsoInside = [-0.17, 0.17].every(side => [-0.24, 0.32].every(along => {
     const localX = x - bed.position.x + side * cos + along * sin;
     const localZ = z - bed.position.z - side * sin + along * cos;
-    return Math.abs(localX) <= 0.60 && localZ >= -0.65 && localZ <= 0.60;
+    return Math.abs(localX) <= 0.60 && localZ >= appleBack + 0.05 && localZ <= innerMouth[0].z;
   }));
+  const headX = x - bed.position.x + 0.48 * sin;
+  const headZ = z - bed.position.z + 0.48 * cos;
+  return torsoInside && Math.abs(headX) <= 0.68 &&
+    headZ >= appleBack && headZ <= appleFront - 0.03;
 }
 
 const appleOcclusion = new THREE.Box3().setFromCenterAndSize(
@@ -602,7 +668,11 @@ const trotStride = 0.8167;
 const trotBlendTime = 0.12;
 const trotWorldScale = new THREE.Vector3();
 
-new GLTFLoader().load(catModelUrl, (gltf) => {
+const ownerAsset = new GLTFLoader().loadAsync(ownerModelUrl);
+// Attach the rejection handler immediately while the cat loads.
+void ownerAsset.catch(() => {});
+
+new GLTFLoader().load(catModelUrl, async (gltf) => {
   const model = gltf.scene;
   // The source is 0.695 high with its feet at y=0. Scale only the display,
   // leaving the gameplay collision body (0.85 high) unchanged.
@@ -628,12 +698,31 @@ new GLTFLoader().load(catModelUrl, (gltf) => {
     actions.set(name, action);
   }
   catAnimation = { mixer, actions, model };
+  try {
+    const ownerGltf = await ownerAsset;
+    const figure = ownerGltf.scene;
+    figure.rotation.y = Math.PI;
+    const bounds = new THREE.Box3().setFromObject(figure, true);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = 1.78 / (bounds.max.y - bounds.min.y);
+    figure.scale.setScalar(scale);
+    figure.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    figure.traverse(object => {
+      if (object instanceof THREE.Mesh) object.castShadow = object.receiveShadow = true;
+    });
+    owner.add(figure);
+  } catch (error) {
+    console.error('主人模型加载失败', error);
+    loadError.textContent = '主人模型加载失败，请刷新页面重试。';
+    loadError.hidden = false;
+    return;
+  }
   gameReady = true;
   room.classList.remove('is-loading');
   keys.clear();
   if (document.pointerLockElement) document.exitPointerLock();
-  instructions.hidden = false;
-  dismissInstructions.focus();
+  startGame.disabled = false;
+  menuLoading.hidden = true;
 }, undefined, (error) => {
   console.error('橘猫模型加载失败', error);
   loadError.textContent = '橘猫加载失败，请刷新页面重试。';
@@ -1052,17 +1141,15 @@ function showPatrolCountdown() {
 }
 let outcome: 'playing' | 'won' | 'lost' = 'playing';
 
-const { owner, head: ownerHead } = createPatrolOwner();
-// Place the midpoint between the feet on the latch side, facing the room center.
+const owner = new THREE.Group();
+owner.name = 'Static owner';
 owner.position.set(roomX + 0.36, 0, entranceZ - 0.17);
 owner.rotation.y = -Math.atan2(owner.position.z, owner.position.x);
-owner.position.sub(new THREE.Vector3(0.415, 0, 0.405).applyQuaternion(owner.quaternion));
 scene.add(owner);
 
-function setDoorPatrolPose(open: number, headYaw = 0) {
+function setDoorPatrolPose(open: number, _headYaw = 0) {
   doorHinge.rotation.y = doorOpenAngle * open;
   owner.visible = open > 0;
-  ownerHead.rotation.y = headYaw;
 }
 
 function resetPatrolAction() {

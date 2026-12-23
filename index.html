@@ -3,10 +3,56 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>猫咪推翻一切</title>
+    <title>meow推翻地球</title>
   </head>
   <body>
     <main id="room" class="is-loading">
+      <section id="main-menu" aria-label="主菜单">
+        <div class="menu-art">
+          <img src="./src/game-menu.png" width="1672" height="941" alt="meow推翻地球" draggable="false" />
+          <button id="start-game" type="button" aria-label="开始游戏" disabled></button>
+          <span id="menu-loading" role="status">资源准备中…</span>
+          <button id="menu-help" type="button" aria-label="帮助"></button>
+          <button id="menu-about" type="button" aria-label="关于"></button>
+        </div>
+      </section>
+      <section id="menu-help-dialog" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1" hidden>
+        <div class="help-card">
+          <h2 id="help-title"><span aria-hidden="true">🐾</span> 猫咪捣蛋指南</h2>
+          <div class="help-content">
+            <section>
+              <h3>操作</h3>
+              <dl class="help-controls">
+                <div><dt><kbd>WASD</kbd> / <kbd>方向键</kbd></dt><dd>移动</dd></div>
+                <div><dt><kbd>移动鼠标</kbd></dt><dd>旋转视角</dd></div>
+                <div><dt><kbd>空格</kbd></dt><dd>跳跃</dd></div>
+                <div><dt><kbd>鼠标左键</kbd></dt><dd>挥爪</dd></div>
+                <div><dt><kbd>Esc</kbd></dt><dd>暂停 / 释放鼠标</dd></div>
+                <div><dt><kbd>R</kbd></dt><dd>重新开始本局</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h3>玩法</h3>
+              <p>拍落物品，累计破坏金额达到¥400即可获胜。<br />不同物品价值不同，自由选择你的捣蛋目标。</p>
+              <h3>小心主人</h3>
+              <p>物品落地会产生噪音，动静太大就会引来主人。</p>
+              <p>倒计时出现后，及时躲进桌下、纸箱或苹果猫窝，等待主人离开。</p>
+              <p>每轮会提示指定藏身点，完成挑战有额外惊喜；躲在其他有效位置也能安全通过。</p>
+              <p>主人观察时被发现，本局失败。</p>
+            </section>
+          </div>
+          <div id="about-content" hidden>
+            <span class="about-version">v1.0.0</span>
+            <p>一款以猫咪捣蛋与躲藏为主题的浏览器3D小游戏。<br />课程项目作品</p>
+            <section class="about-sources">
+              <h3>灵感来源</h3>
+              <p>Steam 游戏《DORONKO WANKO》</p>
+              <p>bilibili：@草履虫虫饲养员</p>
+            </section>
+          </div>
+          <p class="help-footer">点击任意位置返回主菜单</p>
+        </div>
+      </section>
       <div id="game-hud">
         <div class="totals" aria-live="polite">
           <div class="amount-row">
